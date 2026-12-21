@@ -758,24 +758,29 @@ func (a *Agent) requestConnectivityCheck() {
 
 // dialSTUN connects a STUN client to the given STUN or TURN server.
 //
-// TURNS over UDP is dialed here instead of through stun.DialURI because pion/stun
-// performs that DTLS handshake with pion/dtls/v2, which has no release fixing
-// CVE-2026-135388.
-func (a *Agent) dialSTUN(uri *stun.URI) (*stun.Client, error) {
+// The TURNS over UDP case is a line for line copy of the same case in stun.DialURI
+// (https://github.com/pion/stun/blob/v0.6.1/client.go#L77-L88) with the DTLS client
+// taken from the Viam fork. Calling stun.DialURI for it would run the handshake on
+// pion/dtls/v2, which has no release fixing CVE-2026-135388. Every other case is
+// left to stun.DialURI because none of them use DTLS.
+func dialSTUN(uri *stun.URI) (*stun.Client, error) {
 	if uri.Scheme != stun.SchemeTypeTURNS || uri.Proto != stun.ProtoTypeUDP {
 		return stun.DialURI(uri, &stun.DialConfig{})
 	}
 
+	nw, err := stdnet.NewNet()
+	if err != nil {
+		return nil, fmt.Errorf("failed to create net: %w", err)
+	}
+
 	addr := net.JoinHostPort(uri.Host, strconv.Itoa(uri.Port))
-	udpAddr, err := a.net.ResolveUDPAddr("udp", addr)
+
+	udpConn, err := nw.Dial("udp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("failed to resolve '%s': %w", addr, err)
+		return nil, fmt.Errorf("failed to dial: %w", err)
 	}
-	udpConn, err := a.net.DialUDP("udp", nil, udpAddr)
-	if err != nil {
-		return nil, fmt.Errorf("failed to dial '%s': %w", addr, err)
-	}
-	conn, err := dtls.ClientWithContext(a.context(), udpConn, &dtls.Config{ServerName: uri.Host})
+
+	conn, err := dtls.Client(udpConn, &dtls.Config{ServerName: uri.Host})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to '%s': %w", addr, err)
 	}
@@ -834,7 +839,7 @@ func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 	// responses to discover the same external IP address.
 	for _, stunUri := range a.urls {
 		// The `stunUri` can be a STUN or TURN uri. We assume both will respond to `BindRequest`s.
-		client, err := a.dialSTUN(stunUri)
+		client, err := dialSTUN(stunUri)
 		if err != nil {
 			a.log.Infof("dial err: %v", err)
 			continue
