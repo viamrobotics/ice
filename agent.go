@@ -27,6 +27,7 @@ import (
 	"github.com/pion/transport/v2/packetio"
 	"github.com/pion/transport/v2/stdnet"
 	"github.com/pion/transport/v2/vnet"
+	"github.com/viamrobotics/dtls/v2"
 	"golang.org/x/net/proxy"
 )
 
@@ -755,6 +756,38 @@ func (a *Agent) requestConnectivityCheck() {
 	}
 }
 
+// dialSTUN connects a STUN client to the given STUN or TURN server.
+//
+// The TURNS over UDP case is a line for line copy of the same case in stun.DialURI
+// (https://github.com/pion/stun/blob/v0.6.1/client.go#L77-L88) with the DTLS client
+// taken from the Viam fork. Calling stun.DialURI for it would run the handshake on
+// pion/dtls/v2, which has no release fixing CVE-2026-135388. Every other case is
+// left to stun.DialURI because none of them use DTLS.
+func dialSTUN(uri *stun.URI) (*stun.Client, error) {
+	if uri.Scheme != stun.SchemeTypeTURNS || uri.Proto != stun.ProtoTypeUDP {
+		return stun.DialURI(uri, &stun.DialConfig{})
+	}
+
+	nw, err := stdnet.NewNet()
+	if err != nil {
+		return nil, fmt.Errorf("failed to create net: %w", err)
+	}
+
+	addr := net.JoinHostPort(uri.Host, strconv.Itoa(uri.Port))
+
+	udpConn, err := nw.Dial("udp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to dial: %w", err)
+	}
+
+	conn, err := dtls.Client(udpConn, &dtls.Config{ServerName: uri.Host})
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to '%s': %w", addr, err)
+	}
+
+	return stun.NewClient(conn)
+}
+
 func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 	a.log.Debugf("A remote passive tcp candidate was added. Adding complementary active tcp candidates. Candidate: %v",
 		remoteCandidate.Marshal())
@@ -806,7 +839,7 @@ func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 	// responses to discover the same external IP address.
 	for _, stunUri := range a.urls {
 		// The `stunUri` can be a STUN or TURN uri. We assume both will respond to `BindRequest`s.
-		client, err := stun.DialURI(stunUri, &stun.DialConfig{})
+		client, err := dialSTUN(stunUri)
 		if err != nil {
 			a.log.Infof("dial err: %v", err)
 			continue

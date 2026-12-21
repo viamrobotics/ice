@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pion/dtls/v2"
+	"github.com/viamrobotics/dtls/v2"
 	"github.com/pion/logging"
 	"github.com/pion/stun"
 	"github.com/pion/turn/v2"
