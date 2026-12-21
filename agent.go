@@ -27,6 +27,7 @@ import (
 	"github.com/pion/transport/v2/packetio"
 	"github.com/pion/transport/v2/stdnet"
 	"github.com/pion/transport/v2/vnet"
+	"github.com/viamrobotics/dtls/v2"
 	"golang.org/x/net/proxy"
 )
 
@@ -755,6 +756,33 @@ func (a *Agent) requestConnectivityCheck() {
 	}
 }
 
+// dialSTUN connects a STUN client to the given STUN or TURN server.
+//
+// TURNS over UDP is dialed here instead of through stun.DialURI because pion/stun
+// performs that DTLS handshake with pion/dtls/v2, which has no release fixing
+// CVE-2026-135388.
+func (a *Agent) dialSTUN(uri *stun.URI) (*stun.Client, error) {
+	if uri.Scheme != stun.SchemeTypeTURNS || uri.Proto != stun.ProtoTypeUDP {
+		return stun.DialURI(uri, &stun.DialConfig{})
+	}
+
+	addr := net.JoinHostPort(uri.Host, strconv.Itoa(uri.Port))
+	udpAddr, err := a.net.ResolveUDPAddr("udp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve '%s': %w", addr, err)
+	}
+	udpConn, err := a.net.DialUDP("udp", nil, udpAddr)
+	if err != nil {
+		return nil, fmt.Errorf("failed to dial '%s': %w", addr, err)
+	}
+	conn, err := dtls.ClientWithContext(a.context(), udpConn, &dtls.Config{ServerName: uri.Host})
+	if err != nil {
+		return nil, fmt.Errorf("failed to connect to '%s': %w", addr, err)
+	}
+
+	return stun.NewClient(conn)
+}
+
 func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 	a.log.Debugf("A remote passive tcp candidate was added. Adding complementary active tcp candidates. Candidate: %v",
 		remoteCandidate.Marshal())
@@ -806,7 +834,7 @@ func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 	// responses to discover the same external IP address.
 	for _, stunUri := range a.urls {
 		// The `stunUri` can be a STUN or TURN uri. We assume both will respond to `BindRequest`s.
-		client, err := stun.DialURI(stunUri, &stun.DialConfig{})
+		client, err := a.dialSTUN(stunUri)
 		if err != nil {
 			a.log.Infof("dial err: %v", err)
 			continue
