@@ -12,10 +12,10 @@ import (
 	"os"
 	"time"
 
-	stunx "github.com/pion/ice/v4/internal/stun"
 	"github.com/pion/logging"
 	"github.com/pion/stun/v4"
 	"github.com/pion/transport/v5"
+	stunx "github.com/viamrobotics/ice/v4/internal/stun"
 )
 
 // UniversalUDPMux allows multiple connections to go over a single UDP port for

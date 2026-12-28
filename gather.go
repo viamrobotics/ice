@@ -16,12 +16,12 @@ import (
 	"time"
 
 	"github.com/pion/dtls/v3"
-	"github.com/pion/ice/v4/internal/fakenet"
-	stunx "github.com/pion/ice/v4/internal/stun"
 	"github.com/pion/logging"
 	"github.com/pion/stun/v4"
 	"github.com/pion/transport/v5/stdnet"
 	"github.com/pion/turn/v5"
+	"github.com/viamrobotics/ice/v4/internal/fakenet"
+	stunx "github.com/viamrobotics/ice/v4/internal/stun"
 )
 
 type turnClient interface {

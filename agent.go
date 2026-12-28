@@ -18,8 +18,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	stunx "github.com/pion/ice/v4/internal/stun"
-	"github.com/pion/ice/v4/internal/taskloop"
 	"github.com/pion/logging"
 	"github.com/pion/mdns/v2"
 	"github.com/pion/stun/v4"
@@ -28,6 +26,8 @@ import (
 	"github.com/pion/transport/v5/stdnet"
 	"github.com/pion/transport/v5/vnet"
 	"github.com/pion/turn/v5"
+	stunx "github.com/viamrobotics/ice/v4/internal/stun"
+	"github.com/viamrobotics/ice/v4/internal/taskloop"
 	"golang.org/x/net/proxy"
 )
 
