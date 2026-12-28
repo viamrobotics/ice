@@ -8,6 +8,7 @@ package ice
 
 import (
 	"net/netip"
+	"time"
 )
 
 // CandidatePeerReflexive ...
@@ -48,6 +49,7 @@ func NewCandidatePeerReflexive(config *CandidatePeerReflexiveConfig) (*Candidate
 	candidate := &CandidatePeerReflexive{
 		candidateBase: candidateBase{
 			id:                 candidateID,
+			createdAt:          time.Now(),
 			networkType:        networkType,
 			candidateType:      CandidateTypePeerReflexive,
 			address:            config.Address,

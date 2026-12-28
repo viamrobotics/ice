@@ -6,6 +6,7 @@ package ice
 import (
 	"net"
 	"net/netip"
+	"time"
 )
 
 const (
@@ -62,6 +63,7 @@ func NewCandidateRelay(config *CandidateRelayConfig) (*CandidateRelay, error) {
 	candidate := &CandidateRelay{
 		candidateBase: candidateBase{
 			id:                 candidateID,
+			createdAt:          time.Now(),
 			networkType:        networkType,
 			candidateType:      CandidateTypeRelay,
 			address:            config.Address,

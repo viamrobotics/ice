@@ -833,7 +833,7 @@ func WithBindingRequestHandler(
 }
 
 // WithEnableUseCandidateCheckPriority enables checking for equal or higher priority when
-// switching selected candidate pair if the peer requests USE-CANDIDATE and agent is a lite agent.
+// switching selected candidate pair if the peer requests USE-CANDIDATE.
 // This is disabled by default, i.e. when peer requests USE-CANDIDATE, the selected pair will be
 // switched to that irrespective of relative priority between current selected pair
 // and priority of the pair being switched to.

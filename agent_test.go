@@ -18,13 +18,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pion/ice/v4/internal/fakenet"
 	"github.com/pion/logging"
 	"github.com/pion/stun/v4"
 	"github.com/pion/transport/v5/test"
 	"github.com/pion/transport/v5/vnet"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/viamrobotics/ice/v4/internal/fakenet"
 )
 
 type recordingSelector struct {
@@ -2707,8 +2707,10 @@ func TestAcceptAggressiveNomination(t *testing.T) { //nolint:cyclop
 		useHigherPriority               bool
 		isExpectedToSwitch              bool
 	}{
-		{"should accept higher priority - full agent", false, false, true, true},
-		{"should not accept lower priority - full agent", false, false, false, false},
+		{"should accept higher priority - no use-candidate priority check - full agent", false, false, true, true},
+		{"should accept lower priority - no use-candidate priority check - full agent", false, false, false, true},
+		{"should accept higher priority - use-candidate priority check - full agent", false, true, true, true},
+		{"should not accept lower priority - use-candidate priority check - full agent", false, true, false, false},
 		{"should accept higher priority - no use-candidate priority check - lite agent", true, false, true, true},
 		{"should accept lower priority - no use-candidate priority check - lite agent", true, false, false, true},
 		{"should accept higher priority - use-candidate priority check - lite agent", true, true, true, true},
@@ -3615,4 +3617,46 @@ func TestMDNSLocalAddressFromTCPMux(t *testing.T) {
 	t.Run("nil for TCP mux without LocalAddr", func(t *testing.T) {
 		require.Nil(t, mDNSLocalAddressFromTCPMux(&stubTCPMux{}, []NetworkType{NetworkTypeTCP4}))
 	})
+}
+
+// Candidate stats must report when a candidate was created, not when the stats were read.
+func TestCandidateStatsTimestamp(t *testing.T) {
+	defer test.CheckRoutines(t)()
+	defer test.TimeOut(time.Second * 10).Stop()
+
+	agent, err := NewAgent(&AgentConfig{})
+	require.NoError(t, err)
+	defer func() {
+		require.NoError(t, agent.Close())
+	}()
+
+	before := time.Now()
+	host, err := NewCandidateHost(&CandidateHostConfig{Network: "udp", Address: "192.168.1.1", Port: 19216, Component: 1})
+	require.NoError(t, err)
+	relay, err := NewCandidateRelay(&CandidateRelayConfig{Network: "udp", Address: "1.2.3.4", Port: 2340, Component: 1})
+	require.NoError(t, err)
+	srflx, err := NewCandidateServerReflexive(&CandidateServerReflexiveConfig{Network: "udp", Address: "10.10.10.2", Port: 19218, Component: 1})
+	require.NoError(t, err)
+	prflx, err := NewCandidatePeerReflexive(&CandidatePeerReflexiveConfig{Network: "udp", Address: "10.10.10.3", Port: 19217, Component: 1})
+	require.NoError(t, err)
+	after := time.Now()
+
+	created := map[string]time.Time{}
+	for _, cand := range []Candidate{host, relay, srflx, prflx} {
+		require.False(t, cand.CreatedAt().Before(before))
+		require.False(t, cand.CreatedAt().After(after))
+		created[cand.ID()] = cand.CreatedAt()
+	}
+
+	require.NoError(t, agent.loop.Run(agent.loop, func(context.Context) {
+		agent.localCandidates[NetworkTypeUDP4] = []Candidate{host, relay}
+		agent.remoteCandidates[NetworkTypeUDP4] = []Candidate{srflx, prflx}
+	}))
+
+	time.Sleep(10 * time.Millisecond)
+	stats := append(agent.GetLocalCandidatesStats(), agent.GetRemoteCandidatesStats()...)
+	require.Len(t, stats, len(created))
+	for _, stat := range stats {
+		require.True(t, stat.Timestamp.Equal(created[stat.ID]))
+	}
 }

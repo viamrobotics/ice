@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pion/ice/v4/internal/taskloop"
 	"github.com/pion/stun/v4"
 	"github.com/pion/transport/v5/packetio"
 	"github.com/pion/transport/v5/test"
 	"github.com/stretchr/testify/require"
+	"github.com/viamrobotics/ice/v4/internal/taskloop"
 )
 
 type deadlineCandidate struct {

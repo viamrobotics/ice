@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pion/ice/v4"
 	"github.com/pion/logging"
+	"github.com/viamrobotics/ice/v4"
 )
 
 const (

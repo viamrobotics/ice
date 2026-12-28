@@ -7,9 +7,9 @@ import (
 	"net"
 	"net/netip"
 
-	"github.com/pion/ice/v4/internal/netutil"
 	"github.com/pion/logging"
 	"github.com/pion/transport/v5"
+	"github.com/viamrobotics/ice/v4/internal/netutil"
 )
 
 type ifaceAddr struct {

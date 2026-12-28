@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pion/ice/v4/internal/fakenet"
-	stunx "github.com/pion/ice/v4/internal/stun"
 	"github.com/pion/logging"
 	"github.com/pion/stun/v4"
 	"github.com/stretchr/testify/require"
+	"github.com/viamrobotics/ice/v4/internal/fakenet"
+	stunx "github.com/viamrobotics/ice/v4/internal/stun"
 )
 
 func TestUniversalUDPMux_QueuedSTUNDuringInitialization(t *testing.T) {

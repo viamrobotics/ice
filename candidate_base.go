@@ -26,6 +26,7 @@ type packetReader func([]byte, packetio.Attributes) (int, netip.AddrPort, packet
 
 type candidateBase struct {
 	id            string
+	createdAt     time.Time
 	networkType   NetworkType
 	candidateType CandidateType
 
@@ -118,6 +119,11 @@ func (c *candidateBase) setWriteDeadline(t time.Time) error {
 // ID returns Candidate ID.
 func (c *candidateBase) ID() string {
 	return c.id
+}
+
+// CreatedAt returns the time that the candidate was created.
+func (c *candidateBase) CreatedAt() time.Time {
+	return c.createdAt
 }
 
 func (c *candidateBase) Foundation() string {

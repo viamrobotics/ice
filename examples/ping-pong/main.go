@@ -14,8 +14,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/pion/ice/v4"
 	"github.com/pion/randutil"
+	"github.com/viamrobotics/ice/v4"
 )
 
 //nolint:gochecknoglobals

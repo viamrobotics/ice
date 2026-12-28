@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	atomicx "github.com/pion/ice/v4/internal/atomic"
+	atomicx "github.com/viamrobotics/ice/v4/internal/atomic"
 )
 
 // ErrClosed indicates that the loop has been stopped.
