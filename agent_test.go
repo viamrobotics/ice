@@ -2707,8 +2707,10 @@ func TestAcceptAggressiveNomination(t *testing.T) { //nolint:cyclop
 		useHigherPriority               bool
 		isExpectedToSwitch              bool
 	}{
-		{"should accept higher priority - full agent", false, false, true, true},
-		{"should not accept lower priority - full agent", false, false, false, false},
+		{"should accept higher priority - no use-candidate priority check - full agent", false, false, true, true},
+		{"should accept lower priority - no use-candidate priority check - full agent", false, false, false, true},
+		{"should accept higher priority - use-candidate priority check - full agent", false, true, true, true},
+		{"should not accept lower priority - use-candidate priority check - full agent", false, true, false, false},
 		{"should accept higher priority - no use-candidate priority check - lite agent", true, false, true, true},
 		{"should accept lower priority - no use-candidate priority check - lite agent", true, false, false, true},
 		{"should accept higher priority - use-candidate priority check - lite agent", true, true, true, true},

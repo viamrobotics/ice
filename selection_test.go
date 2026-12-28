@@ -1174,9 +1174,10 @@ func TestRenominationAcceptance(t *testing.T) { //nolint:maintidx
 		assert.True(t, pair2.nominated)
 	})
 
-	t.Run("Standard nomination still requires higher priority without nomination value", func(t *testing.T) {
-		// Create a controlled agent
+	t.Run("Standard nomination requires higher priority when priority check is enabled", func(t *testing.T) {
+		// Create a controlled agent that opts in to the priority check
 		agent := bareAgentForPing()
+		agent.enableUseCandidateCheckPriority = true
 		agent.log = logging.NewDefaultLoggerFactory().NewLogger("test")
 		agent.remoteUfrag = selectionTestRemoteUfrag
 		agent.localUfrag = selectionTestLocalUfrag

@@ -2300,8 +2300,14 @@ func (a *Agent) completeGathering(generation uint64) error {
 	return nil
 }
 
+// needsToCheckPriorityOnNominated returns true if a nominated pair must not replace a
+// selected pair that has a higher priority. Unlike upstream, this is opt-in for full agents too.
+//
+// RSDK-11062: Chrome can nominate a pair with a lower priority than the selected one, sometimes
+// shortly after connecting. Ignoring that nomination leaves the two peers on different pairs and
+// results in a disconnected peer connection.
 func (a *Agent) needsToCheckPriorityOnNominated() bool {
-	return !a.lite || a.enableUseCandidateCheckPriority
+	return a.enableUseCandidateCheckPriority
 }
 
 func (a *Agent) role() Role {
