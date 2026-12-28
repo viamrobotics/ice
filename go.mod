@@ -11,7 +11,7 @@ require (
 	github.com/pion/transport/v2 v2.2.10
 	github.com/pion/turn/v2 v2.1.3
 	github.com/stretchr/testify v1.8.4
-	github.com/viamrobotics/dtls/v2 v2.2.13-0.20261221190131-2db8ded558e6
+	github.com/viamrobotics/dtls/v2 v2.2.13
 	golang.org/x/net v0.20.0
 )
 
