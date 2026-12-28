@@ -66,7 +66,7 @@ func urlSupportsSrflxGathering(url stun.URI) bool {
 }
 
 func relayNetworkTypesForConfiguredCandidates(networkTypes []NetworkType) []NetworkType {
-	// Relay allocations currently produce UDP relay endpoints, so relay candidate
+	// Except for TCP allocations, relays are UDP endpoints, so relay candidate
 	// publication must be gated by configured UDP candidate network types.
 	res := []NetworkType{}
 	for _, networkType := range configuredNetworkTypes(networkTypes) {
@@ -1038,7 +1038,7 @@ func (a *Agent) gatherCandidatesRelay(ctx context.Context, urls []*stun.URI, gen
 	}
 
 	relayNetworks := relayNetworkTypesForConfiguredCandidates(a.networkTypes)
-	if len(relayNetworks) == 0 {
+	if len(relayNetworks) == 0 && !a.useTCPAllocations {
 		return
 	}
 	requestedFamily := requestedRelayAddressFamily(relayNetworks)
@@ -1060,7 +1060,9 @@ func (a *Agent) gatherCandidatesRelay(ctx context.Context, urls []*stun.URI, gen
 		urlProto := effectiveURLProtoType(*url)
 
 		networkTypes := turnNetworkTypesForURL(*url, a.turnTransportProtocols)
-		if len(networkTypes) == 0 {
+		useTCPAllocation := a.useTCPAllocations && a.proxyDialer == nil &&
+			url.Scheme == stun.SchemeTypeTURN && urlProto == stun.ProtoTypeTCP
+		if len(networkTypes) == 0 || (len(relayNetworks) == 0 && !useTCPAllocation) {
 			continue
 		}
 
@@ -1084,6 +1086,12 @@ func (a *Agent) gatherCandidatesRelay(ctx context.Context, urls []*stun.URI, gen
 
 					bindAddrs = append(bindAddrs, net.JoinHostPort(localAddrs[i].addr.String(), "0"))
 				}
+			}
+
+			if useTCPAllocation && len(bindAddrs) > 1 {
+				// TCP connections to the TURN server aren't bound, so each address would only
+				// allocate one more equivalent relay.
+				bindAddrs = bindAddrs[:1]
 			}
 
 			for _, localBindAddr := range bindAddrs {
@@ -1160,6 +1168,15 @@ func (a *Agent) gatherCandidatesRelay(ctx context.Context, urls []*stun.URI, gen
 						relPort = conn.LocalAddr().(*net.TCPAddr).Port        //nolint:forcetypeassert
 						relayProtocol = tcp
 						locConn = turn.NewSTUNConn(conn)
+						if useTCPAllocation {
+							a.gatherTCPRelayCandidate(ctx, generation, url, network, tcpAddr, locConn, relayEndpoint{
+								relAddr: relAddr,
+								relPort: relPort,
+								iface:   findIfaceForIP(ifaces, net.ParseIP(relAddr)),
+							})
+
+							return
+						}
 					case urlProto == stun.ProtoTypeUDP && url.Scheme == stun.SchemeTypeTURNS:
 						udpAddr, connectErr := a.net.ResolveUDPAddr(network, turnServerAddr)
 						if connectErr != nil {
@@ -1296,7 +1313,7 @@ func (a *Agent) gatherCandidatesRelay(ctx context.Context, urls []*stun.URI, gen
 						return
 					}
 
-					// Relay allocations currently produce UDP relay endpoints regardless of
+					// These relay allocations produce UDP relay endpoints regardless of
 					// whether the TURN control connection uses UDP/TCP/TLS/DTLS.
 					a.addRelayCandidates(ctx, generation, relayEndpoint{
 						network:  udp,
@@ -1428,6 +1445,9 @@ func (a *Agent) createRelayCandidate(
 		RelayProtocol: ep.protocol,
 		OnClose:       onClose,
 	}
+	if ep.network == tcp {
+		relayConfig.TCPType = TCPTypePassive
+	}
 	// The related address of a relayed candidate is the mapped address from the Allocate
 	// response (RFC 8839, Section 5.1), which pion/turn's allocations report.
 	if allocation, ok := ep.conn.(interface{ MappedAddr() net.Addr }); ok {
@@ -1471,13 +1491,14 @@ func (a *Agent) addRelayCandidates(ctx context.Context, generation uint64, ep re
 
 	// Candidate families are independent of the transport used to reach TURN.
 	allowedNetworks := relayNetworkTypesForConfiguredCandidates(a.networkTypes)
+	if ep.network == tcp {
+		allowedNetworks = tcpRelayNetworkTypes(a.networkTypes)
+	}
 	addresses = slices.DeleteFunc(addresses, func(ip net.IP) bool {
-		network := NetworkTypeUDP6
-		if ip.To4() != nil {
-			network = NetworkTypeUDP4
-		}
+		addr, _ := netip.AddrFromSlice(ip)
+		network, err := determineNetworkType(ep.network, addr)
 
-		return !slices.Contains(allowedNetworks, network)
+		return err != nil || !slices.Contains(allowedNetworks, network)
 	})
 	if len(addresses) == 0 {
 		a.closeRelayEndpoint(ep)

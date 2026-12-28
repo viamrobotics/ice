@@ -4,7 +4,6 @@
 package ice
 
 import (
-	"net"
 	"net/netip"
 	"time"
 )
@@ -25,6 +24,7 @@ type CandidateServerReflexiveConfig struct {
 	Foundation  string
 	RelAddr     string
 	RelPort     int
+	TCPType     TCPType
 }
 
 // NewCandidateServerReflexive creates a new server reflective candidate.
@@ -53,6 +53,7 @@ func NewCandidateServerReflexive(config *CandidateServerReflexiveConfig) (*Candi
 			address:            config.Address,
 			port:               config.Port,
 			component:          config.Component,
+			tcpType:            config.TCPType,
 			foundationOverride: config.Foundation,
 			priorityOverride:   config.Priority,
 			relatedAddress: &CandidateRelatedAddress{
@@ -61,11 +62,7 @@ func NewCandidateServerReflexive(config *CandidateServerReflexiveConfig) (*Candi
 			},
 		},
 	}
-	candidate.setResolvedAddr(&net.UDPAddr{
-		IP:   ipAddr.AsSlice(),
-		Port: config.Port,
-		Zone: ipAddr.Zone(),
-	})
+	candidate.setResolvedAddr(createAddr(networkType, ipAddr, config.Port))
 
 	return candidate, nil
 }

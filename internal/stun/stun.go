@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"sync"
 	"time"
@@ -111,12 +112,15 @@ func (t *XORMappedAddrTransaction) readPacketConn(conn net.PacketConn, serverAdd
 }
 
 func sameAddr(a, b net.Addr) bool {
-	aUDP, aOK := a.(*net.UDPAddr)
-	bUDP, bOK := b.(*net.UDPAddr)
+	if a == nil || b == nil || a.Network() != b.Network() {
+		return false
+	}
+	aWithPort, aOK := a.(interface{ AddrPort() netip.AddrPort })
+	bWithPort, bOK := b.(interface{ AddrPort() netip.AddrPort })
 	if !aOK || !bOK {
 		return false
 	}
-	aAddr, bAddr := aUDP.AddrPort(), bUDP.AddrPort()
+	aAddr, bAddr := aWithPort.AddrPort(), bWithPort.AddrPort()
 
 	return aAddr.Port() == bAddr.Port() && aAddr.Addr().Unmap() == bAddr.Addr().Unmap()
 }
