@@ -805,6 +805,24 @@ func WithDisableActiveTCP() AgentOption {
 	}
 }
 
+// WithTCPAllocationsForLocalRelayCandidates makes turn: URLs with the TCP protocol allocate TCP
+// relayed addresses. See AgentConfig.UseTCPAllocationsForLocalRelayCandidates.
+//
+// Example:
+//
+//	agent, err := NewAgentWithOptions(WithTCPAllocationsForLocalRelayCandidates())
+func WithTCPAllocationsForLocalRelayCandidates() AgentOption {
+	return func(a *Agent) error {
+		if a.constructed {
+			return ErrAgentOptionNotUpdatable
+		}
+
+		a.useTCPAllocations = true
+
+		return nil
+	}
+}
+
 // WithBindingRequestHandler sets a handler to allow applications to perform logic on incoming STUN Binding Requests.
 // This was implemented to allow users to:
 //   - Log incoming Binding Requests for debugging

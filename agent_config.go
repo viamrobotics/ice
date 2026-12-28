@@ -238,6 +238,13 @@ type AgentConfig struct {
 	// Active TCP candidates will be created when a new passive TCP remote candidate is added.
 	DisableActiveTCP bool
 
+	// UseTCPAllocationsForLocalRelayCandidates makes turn: URLs with the TCP protocol allocate TCP
+	// relayed addresses (RFC 6062) instead of UDP ones, so that a peer that can't use UDP can
+	// connect to them. They yield passive TCP relay candidates, for the IP families in NetworkTypes
+	// even when it lists no TCP type. The peer needs TCP in its own NetworkTypes to connect.
+	// It has no effect on other URLs, nor when a proxy dialer is set.
+	UseTCPAllocationsForLocalRelayCandidates bool
+
 	// BindingRequestHandler allows applications to perform logic on incoming STUN Binding Requests
 	// This was implemented to allow users to
 	// * Log incoming Binding Requests for debugging

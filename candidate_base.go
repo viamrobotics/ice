@@ -1063,6 +1063,7 @@ func UnmarshalCandidate(raw string) (Candidate, error) { //nolint:cyclop
 			foundation,
 			raddr,
 			rport,
+			tcpType,
 		})
 		if err != nil {
 			return nil, err
@@ -1103,6 +1104,7 @@ func UnmarshalCandidate(raw string) (Candidate, error) { //nolint:cyclop
 			rport,
 			"",
 			nil,
+			tcpType,
 		})
 		if err != nil {
 			return nil, err

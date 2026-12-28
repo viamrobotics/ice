@@ -182,6 +182,8 @@ var (
 	errClosingConnection             = errors.New("failed to close connection")
 	errConnectionAddrAlreadyExist    = errors.New("connection with same remote address already exists")
 	errInvalidAddress                = errors.New("invalid address")
+	errNoReflexiveServer             = errors.New("no STUN or TURN server configured")
+	errReflexiveServerUnsupported    = errors.New("STUN over DTLS is not supported")
 	errNoTCPMuxAvailable             = errors.New("no TCP mux is available")
 	errNotImplemented                = errors.New("not implemented yet")
 	errNoUDPMuxAvailable             = errors.New("no UDP mux is available")

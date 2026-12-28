@@ -4,7 +4,6 @@
 package ice
 
 import (
-	"net"
 	"net/netip"
 	"time"
 )
@@ -40,6 +39,7 @@ type CandidateRelayConfig struct {
 	RelPort       int
 	RelayProtocol string
 	OnClose       func() error
+	TCPType       TCPType
 }
 
 // NewCandidateRelay creates a new relay candidate.
@@ -69,6 +69,7 @@ func NewCandidateRelay(config *CandidateRelayConfig) (*CandidateRelay, error) {
 			address:            config.Address,
 			port:               config.Port,
 			component:          config.Component,
+			tcpType:            config.TCPType,
 			foundationOverride: config.Foundation,
 			priorityOverride:   config.Priority,
 			relatedAddress: &CandidateRelatedAddress{
@@ -80,11 +81,7 @@ func NewCandidateRelay(config *CandidateRelayConfig) (*CandidateRelay, error) {
 		relayProtocol: config.RelayProtocol,
 		onClose:       config.OnClose,
 	}
-	candidate.setResolvedAddr(&net.UDPAddr{
-		IP:   ipAddr.AsSlice(),
-		Port: config.Port,
-		Zone: ipAddr.Zone(),
-	})
+	candidate.setResolvedAddr(createAddr(networkType, ipAddr, config.Port))
 
 	return candidate, nil
 }

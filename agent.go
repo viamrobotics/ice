@@ -91,6 +91,7 @@ type Agent struct {
 
 	tcpPriorityOffset uint16
 	disableActiveTCP  bool
+	useTCPAllocations bool
 
 	portMin uint16
 	portMax uint16
@@ -122,6 +123,7 @@ type Agent struct {
 	remoteLite                bool
 	remoteCandidates          map[NetworkType][]Candidate
 	remoteCandidateGeneration uint64
+	remoteActiveTCPAddrs      []netip.Addr
 
 	checklist  []*CandidatePair
 	nextPairID uint64
@@ -376,6 +378,7 @@ func createAgentBase(config *AgentConfig) (*Agent, error) {
 		insecureSkipVerify:              config.InsecureSkipVerify,
 		includeLoopback:                 config.IncludeLoopback,
 		disableActiveTCP:                config.DisableActiveTCP,
+		useTCPAllocations:               config.UseTCPAllocationsForLocalRelayCandidates,
 		userBindingRequestHandler:       config.BindingRequestHandler,
 		enableUseCandidateCheckPriority: config.EnableUseCandidateCheckPriority,
 		enableRenomination:              false,
@@ -981,8 +984,8 @@ func (a *Agent) AddRemoteCandidate(cand Candidate) error {
 	}
 
 	// TCP Candidates with TCP type active will probe server passive ones, so
-	// no need to do anything with them.
-	if cand.TCPType() == TCPTypeActive {
+	// there is nothing to do with them unless a TURN server has to let them in.
+	if cand.TCPType() == TCPTypeActive && !a.useTCPAllocations {
 		a.log.Infof("Ignoring remote candidate with tcpType active: %s", cand)
 
 		return nil
@@ -1109,6 +1112,15 @@ func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 		return
 	}
 
+	dial := newActiveTCPConn
+	dialsRelay := remoteCandidate.Type() == CandidateTypeRelay
+	if dialsRelay {
+		dial = newRedialingActiveTCPConn
+		if a.proxyDialer == nil && containsCandidateType(CandidateTypeServerReflexive, a.candidateTypes) {
+			go a.addActiveTCPSrflxCandidate(remoteCandidate, a.remoteCandidateGeneration)
+		}
+	}
+
 	for i := range localIPs {
 		ip, _, _, err := parseAddr(remoteCandidate.addr())
 		if err != nil {
@@ -1119,7 +1131,7 @@ func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 
 		dialIP := remoteDialIPForLocalInterface(ip, localIPs[i].addr)
 
-		conn := newActiveTCPConn(
+		conn := dial(
 			a.loop,
 			net.JoinHostPort(localIPs[i].addr.String(), "0"),
 			netip.AddrPortFrom(dialIP, uint16(remoteCandidate.Port())), //nolint:gosec // G115, no overflow, a port
@@ -1133,10 +1145,17 @@ func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 			continue
 		}
 
+		port := tcpAddr.Port
+		if dialsRelay {
+			// Redialing changes the port. Besides, ice v2 agents of this fork never answer checks
+			// from the exact address of an active candidate.
+			port = activeTCPCandidatePort
+		}
+
 		localCandidate, err := NewCandidateHost(&CandidateHostConfig{
 			Network:   remoteCandidate.NetworkType().String(),
 			Address:   localIPs[i].addr.String(),
-			Port:      tcpAddr.Port,
+			Port:      port,
 			Component: ComponentRTP,
 			TCPType:   TCPTypeActive,
 		})
@@ -1146,16 +1165,20 @@ func (a *Agent) addRemotePassiveTCPCandidate(remoteCandidate Candidate) {
 			continue
 		}
 
-		localCandidate.start(a, conn, a.startedCh)
-		a.setUniqueCandidatePriority(localCandidate)
-		a.localCandidates[localCandidate.NetworkType()] = append(
-			a.localCandidates[localCandidate.NetworkType()],
-			localCandidate,
-		)
-		a.candidateNotifier.EnqueueCandidate(localCandidate)
-
-		a.addPair(localCandidate, remoteCandidate)
+		a.addLocalActiveTCPCandidate(localCandidate, conn, remoteCandidate)
 	}
+}
+
+func (a *Agent) addLocalActiveTCPCandidate(localCandidate Candidate, conn net.PacketConn, remoteCandidate Candidate) {
+	localCandidate.start(a, conn, a.startedCh)
+	a.setUniqueCandidatePriority(localCandidate)
+	a.localCandidates[localCandidate.NetworkType()] = append(
+		a.localCandidates[localCandidate.NetworkType()],
+		localCandidate,
+	)
+	a.candidateNotifier.EnqueueCandidate(localCandidate)
+
+	a.addPair(localCandidate, remoteCandidate)
 }
 
 func remoteDialIPForLocalInterface(remoteIP, localIP netip.Addr) netip.Addr {
@@ -1313,6 +1336,12 @@ func (a *Agent) addRemoteCandidate(cand Candidate) bool { //nolint:cyclop
 		return false
 	}
 
+	if cand.TCPType() == TCPTypeActive {
+		a.addRemoteActiveTCPCandidate(cand)
+
+		return true
+	}
+
 	set := a.remoteCandidates[cand.NetworkType()]
 
 	for _, candidate := range set {
@@ -1465,6 +1494,7 @@ func (a *Agent) addCandidate(
 
 		set = append(set, cand)
 		a.localCandidates[cand.NetworkType()] = set
+		a.permitRemoteActiveTCP(cand)
 
 		for _, remoteCandidate := range a.remoteCandidates[cand.NetworkType()] {
 			a.addPair(cand, remoteCandidate)
@@ -1659,6 +1689,7 @@ func (a *Agent) abortStartedCandidateIO() {
 //
 // This is used for restarts, failures and on close.
 func (a *Agent) deleteAllCandidates() {
+	a.remoteActiveTCPAddrs = nil
 	for net, cs := range a.localCandidates {
 		for _, c := range cs {
 			if err := c.close(); err != nil {
