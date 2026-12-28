@@ -3618,3 +3618,45 @@ func TestMDNSLocalAddressFromTCPMux(t *testing.T) {
 		require.Nil(t, mDNSLocalAddressFromTCPMux(&stubTCPMux{}, []NetworkType{NetworkTypeTCP4}))
 	})
 }
+
+// Candidate stats must report when a candidate was created, not when the stats were read.
+func TestCandidateStatsTimestamp(t *testing.T) {
+	defer test.CheckRoutines(t)()
+	defer test.TimeOut(time.Second * 10).Stop()
+
+	agent, err := NewAgent(&AgentConfig{})
+	require.NoError(t, err)
+	defer func() {
+		require.NoError(t, agent.Close())
+	}()
+
+	before := time.Now()
+	host, err := NewCandidateHost(&CandidateHostConfig{Network: "udp", Address: "192.168.1.1", Port: 19216, Component: 1})
+	require.NoError(t, err)
+	relay, err := NewCandidateRelay(&CandidateRelayConfig{Network: "udp", Address: "1.2.3.4", Port: 2340, Component: 1})
+	require.NoError(t, err)
+	srflx, err := NewCandidateServerReflexive(&CandidateServerReflexiveConfig{Network: "udp", Address: "10.10.10.2", Port: 19218, Component: 1})
+	require.NoError(t, err)
+	prflx, err := NewCandidatePeerReflexive(&CandidatePeerReflexiveConfig{Network: "udp", Address: "10.10.10.3", Port: 19217, Component: 1})
+	require.NoError(t, err)
+	after := time.Now()
+
+	created := map[string]time.Time{}
+	for _, cand := range []Candidate{host, relay, srflx, prflx} {
+		require.False(t, cand.CreatedAt().Before(before))
+		require.False(t, cand.CreatedAt().After(after))
+		created[cand.ID()] = cand.CreatedAt()
+	}
+
+	require.NoError(t, agent.loop.Run(agent.loop, func(context.Context) {
+		agent.localCandidates[NetworkTypeUDP4] = []Candidate{host, relay}
+		agent.remoteCandidates[NetworkTypeUDP4] = []Candidate{srflx, prflx}
+	}))
+
+	time.Sleep(10 * time.Millisecond)
+	stats := append(agent.GetLocalCandidatesStats(), agent.GetRemoteCandidatesStats()...)
+	require.Len(t, stats, len(created))
+	for _, stat := range stats {
+		require.True(t, stat.Timestamp.Equal(created[stat.ID]))
+	}
+}

@@ -6,6 +6,7 @@ package ice
 import (
 	"net"
 	"net/netip"
+	"time"
 )
 
 // CandidateServerReflexive ...
@@ -46,6 +47,7 @@ func NewCandidateServerReflexive(config *CandidateServerReflexiveConfig) (*Candi
 	candidate := &CandidateServerReflexive{
 		candidateBase: candidateBase{
 			id:                 candidateID,
+			createdAt:          time.Now(),
 			networkType:        networkType,
 			candidateType:      CandidateTypeServerReflexive,
 			address:            config.Address,

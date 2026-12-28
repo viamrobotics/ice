@@ -144,7 +144,7 @@ func (a *Agent) getCandidatesStats(isLocal bool) []CandidateStats {
 				}
 
 				stat := CandidateStats{
-					Timestamp:     time.Now(),
+					Timestamp:     cand.CreatedAt(),
 					ID:            cand.ID(),
 					NetworkType:   networkType,
 					IP:            cand.Address(),
