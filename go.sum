@@ -36,7 +36,7 @@ github.com/stretchr/testify v1.8.0/go.mod h1:yNjHg4UonilssWZ8iaSj1OCr/vHnekPRkoO
 github.com/stretchr/testify v1.8.3/go.mod h1:sz/lmYIOXD/1dqDmKjjqLyZ2RngseejIcXlSw2iwfAo=
 github.com/stretchr/testify v1.8.4 h1:CcVxjf3Q8PM0mHUKJCdn+eZZtm5yQwehR5yeSVQQcUk=
 github.com/stretchr/testify v1.8.4/go.mod h1:sz/lmYIOXD/1dqDmKjjqLyZ2RngseejIcXlSw2iwfAo=
-github.com/viamrobotics/dtls/v2 v2.2.13 h1:A9rO5tRGuSbmOzhTJ5Eobc3VJgmaTuvdiszXyPzDzZ0=
+github.com/viamrobotics/dtls/v2 v2.2.13 h1:Gll0/pDCH+15Wy2AAY0U1ijmrCg6jkEn8gMPCEJWHrA=
 github.com/viamrobotics/dtls/v2 v2.2.13/go.mod h1:kTvjEzmldOpN1Det+6laIiFunqVLLPRUOwWZ0i60L5k=
 github.com/wlynxg/anet v0.0.3 h1:PvR53psxFXstc12jelG6f1Lv4MWqE0tI76/hHGjh9rg=
 github.com/wlynxg/anet v0.0.3/go.mod h1:eay5PRQr7fIVAMbTbchTnO9gG65Hg/uYGdc7mguHxoA=
